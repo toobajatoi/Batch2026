@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Grad Game — FAST NUCES Batch of 2026</title>
+<style>
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-weight: 400; font-style: normal;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { width:100%; height:100%; background:#000; overflow:hidden; }
+.stage  { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+.canvas { position:relative; width:1440px; height:1024px; overflow:hidden; transform-origin:center center; flex-shrink:0; }
+
+/* BACKGROUNDS */
+.bg { position:absolute; inset:0; background-size:cover; background-position:center;
+      background-repeat:no-repeat; opacity:0; transition:opacity 1s ease-in-out; pointer-events:none; z-index:0; }
+.bg.on { opacity:1; }
+.dim { position:absolute; inset:0; background:rgba(0,0,0,0.15); pointer-events:none; z-index:1; }
+
+/* BANNER */
+.banner {
+  position:absolute; top:0; left:0; right:0; z-index:60; text-align:center; padding:12px;
+  font-family:'Press Start 2P',monospace; font-size:11px;
+  color:#fcbd80; text-shadow:2px 2px 0 #451b0b; background:rgba(69,27,11,0.7);
+}
+
+/* YEAR BAR */
+.year-bar {
+  position:absolute; top:46px; left:50%; transform:translateX(-50%);
+  display:flex; gap:14px; z-index:60; opacity:0; transition:opacity 0.4s;
+}
+.year-bar.show { opacity:1; }
+.yd { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.ysq { width:34px; height:34px; border:3px solid #451b0b; background:rgba(69,27,11,0.35); transition:background 0.2s, transform 0.15s, box-shadow 0.2s; }
+.ysq.on { background:#fcbd80; box-shadow:0 0 10px rgba(252,189,128,0.8); }
+.ysq.pop { transform:scale(1.35); }
+.ylb { font-family:'Press Start 2P',monospace; font-size:8px; color:#fcbd80; text-shadow:1px 1px 0 #451b0b; }
+
+/* ── SELECT SCREEN ── */
+#selScreen {
+  position:absolute; inset:0; z-index:90;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  transition:opacity 0.6s;
+}
+.sel-overlay { position:absolute; inset:0; background:rgba(0,0,0,0.35); }
+
+/* Plank at top */
+.sel-plank { position:relative; z-index:5; margin-top:40px; }
+.sel-plank img { width:620px; display:block; }
+.sel-plank-inner {
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+}
+
+/* "Choose your character" label */
+.sel-label {
+  position:relative; z-index:5; margin-top:10px;
+  font-family:'Press Start 2P',monospace; font-size:14px;
+  color:#fcbd80; text-shadow:2px 2px 0 #451b0b; letter-spacing:1px;
+}
+
+/* Character cards spread horizontally */
+.sel-chars {
+  position:relative; z-index:5;
+  display:flex; gap:12px; align-items:flex-end;
+  margin-top:8px;
+}
+.sel-card {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  cursor:pointer;
+  border:4px solid rgba(69,27,11,0.6);
+  padding:6px 6px 8px;
+  background:rgba(0,0,0,0.25);
+  transition:border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.sel-card:hover { transform:translateY(-6px); border-color:rgba(252,189,128,0.7); }
+.sel-card.chosen {
+  border-color:#ffd700;
+  background:rgba(252,215,0,0.15);
+  box-shadow:0 0 24px rgba(255,215,0,0.6), 0 0 8px rgba(255,215,0,0.4);
+  transform:translateY(-8px) scale(1.05);
+}
+.sel-card.unchosen { opacity:0.4; filter:brightness(0.55); }
+.sel-card img { height:160px; width:auto; display:block; }
+.sel-cname {
+  font-family:'Press Start 2P',monospace; font-size:9px;
+  color:#fcbd80; text-shadow:2px 2px 0 #451b0b; text-align:center;
+}
+.sel-card.chosen .sel-cname { color:#ffd700; }
+
+/* Start button on select screen */
+.sel-start {
+  position:relative; z-index:5; margin-top:8px; cursor:pointer;
+  opacity:0; transition:opacity 0.4s; pointer-events:none;
+}
+.sel-start.show { opacity:1; pointer-events:all; }
+.sel-start img { height:60px; width:auto; display:block; }
+.sel-start:active img { transform:translateY(4px); }
+@keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.06);} }
+.sel-start.show img { animation:pulse 1.4s ease-in-out infinite; }
+
+/* CAMPUS GROUP */
+#campusGrp {
+  position:absolute; bottom:106px; left:44px;
+  display:flex; align-items:flex-end; gap:2px;
+  z-index:10;
+  transition:transform 2s ease-in-out, opacity 0.6s ease-in-out 1.4s;
+}
+#campusGrp .gfig img { height:300px; width:auto; display:block; }
+#campusGrp .gfig.chosen img {
+  filter:brightness(1.2) drop-shadow(0 0 14px #ffd700) drop-shadow(0 0 30px rgba(255,215,0,0.5));
+}
+.walk-off { transform:translateX(860px) scale(0.5) !important; opacity:0 !important; }
+
+/* GRAD GROUP — large clustered */
+#gradGrp {
+  position:absolute; bottom:58px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:flex-end; white-space:nowrap;
+  z-index:10; opacity:0; transition:opacity 0.8s;
+}
+#gradGrp.show { opacity:1; }
+#gradGrp .gfig { margin-right:-22px; }
+#gradGrp .gfig img { height:530px; width:auto; display:block; }
+
+/* MAIN BUTTON */
+#mainBtn {
+  position:absolute; bottom:26px; left:50%; transform:translateX(-50%);
+  cursor:pointer; z-index:50; opacity:1; transition:opacity 0.3s; pointer-events:all; text-align:center;
+}
+#mainBtn img { height:84px; width:auto; display:block; margin:0 auto; }
+#mainBtn.off { opacity:0; pointer-events:none; }
+@keyframes btnpulse { 0%,100%{transform:translateX(-50%) scale(1);} 50%{transform:translateX(-50%) scale(1.06);} }
+#mainBtn.pulsing { animation:btnpulse 1.4s ease-in-out infinite; }
+#mainBtn:active img { transform:translateY(4px); }
+
+/* GRADE FLOATS */
+.gf {
+  position:absolute; pointer-events:none; z-index:55;
+  font-family:'Press Start 2P',monospace; color:#fff; text-shadow:3px 3px 0 #451b0b;
+  animation:gfloat 1.4s ease-out forwards;
+}
+@keyframes gfloat {
+  0%  { opacity:1; transform:translateY(0) scale(0.5) rotate(-7deg); }
+  18% { opacity:1; transform:translateY(-25px) scale(1.15) rotate(5deg); }
+  85% { opacity:0.5; transform:translateY(-165px) scale(1); }
+  100%{ opacity:0; transform:translateY(-210px); }
+}
+
+/* CAP ARC */
+@keyframes capArc {
+  0%  { transform:translate(0,0) rotate(0); opacity:1; }
+  38% { transform:translate(var(--cx),-290px) rotate(200deg); opacity:1; }
+  68% { transform:translate(var(--cx),-215px) rotate(320deg); opacity:1; }
+  100%{ transform:translate(var(--cx),65px) rotate(390deg); opacity:0; }
+}
+
+/* PLANK */
+#plank {
+  position:absolute; inset:0; z-index:80;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity 0.6s;
+}
+#plank.show { opacity:1; pointer-events:all; }
+.pc { position:relative; transform:translateY(-70px); transition:transform 0.85s cubic-bezier(.34,1.45,.64,1); }
+#plank.show .pc { transform:translateY(0); }
+.pc > img.pbg { width:980px; display:block; }
+.pi {
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:20px 80px; gap:14px; text-align:center;
+}
+.ph1 { font-family:'Press Start 2P',monospace; font-size:40px; color:#000; line-height:1.4; white-space:nowrap; }
+.ph1 .red { color:#cc0000; }
+.ph2 { font-family:'Press Start 2P',monospace; font-size:25px; color:#000; line-height:1.4; white-space:nowrap; }
+.pq  {
+  font-family:'Press Start 2P',monospace; font-size:12px; color:#000;
+  line-height:2.1; text-align:center; white-space:pre-wrap; max-width:800px; min-height:30px;
+}
+.blink {
+  display:inline-block; width:12px; height:18px; background:#000; margin-left:2px;
+  vertical-align:text-bottom; animation:blk 0.65s step-end infinite;
+}
+@keyframes blk { 0%,100%{opacity:1} 50%{opacity:0} }
+#restartBtn {
+  height:58px; width:auto; cursor:pointer; display:block;
+  opacity:0; transition:opacity 0.4s; margin-top:6px;
+}
+#restartBtn.show { opacity:1; }
+#restartBtn:active { transform:translateY(3px); }
+
+/* LAYERS */
+#fL,#cL { position:absolute; inset:0; pointer-events:none; z-index:52; }
+
+/* ── MOBILE OVERRIDES ── */
+html.mob .banner { font-size:8px; padding:8px; }
+html.mob .year-bar { top:32px; gap:10px; }
+html.mob .ysq { width:24px; height:24px; border-width:2px; }
+html.mob .ylb { font-size:6px; }
+html.mob .sel-plank img { width:360px; }
+html.mob .sel-plank-inner div:first-child { font-size:15px !important; }
+html.mob .sel-plank-inner div:last-child  { font-size:8px !important; }
+html.mob .sel-label { font-size:10px; margin-top:8px; }
+html.mob .sel-chars {
+  display:grid; grid-template-columns:repeat(3,1fr);
+  gap:8px; margin-top:8px; padding:0 14px; width:100%;
+}
+html.mob .sel-card img { height:88px; }
+html.mob .sel-cname { font-size:7px; }
+html.mob .sel-start img { height:50px; }
+html.mob #campusGrp { bottom:85px; left:8px; }
+html.mob #campusGrp .gfig img { height:155px; }
+html.mob .walk-off { transform:translateX(380px) scale(0.5) !important; opacity:0 !important; }
+html.mob #gradGrp { bottom:38px; }
+html.mob #gradGrp .gfig img { height:245px; }
+html.mob #gradGrp .gfig { margin-right:-12px; }
+html.mob #mainBtn img { height:62px; }
+html.mob .pc > img.pbg { width:490px; }
+html.mob .ph1 { font-size:20px; }
+html.mob .ph2 { font-size:13px; }
+html.mob .pq  { font-size:9px; max-width:410px; }
+html.mob .blink { width:9px; height:13px; }
+html.mob #restartBtn { height:44px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+ <div class="canvas" id="canvas">
+
+  <div class="bg on" id="bgC" style="background-image:url('assets/bg-campus-exterior.jpeg')"></div>
+  <div class="bg"    id="bgL" style="background-image:url('assets/bg-campus-library.jpeg')"></div>
+  <div class="dim"></div>
+  <div id="fL"></div><div id="cL"></div>
+
+  <div class="banner">FAST NUCES — BATCH OF 2026</div>
+  <div class="year-bar" id="yearBar">
+    <div class="yd"><div class="ysq" id="y1"></div><div class="ylb">Y1</div></div>
+    <div class="yd"><div class="ysq" id="y2"></div><div class="ylb">Y2</div></div>
+    <div class="yd"><div class="ysq" id="y3"></div><div class="ylb">Y3</div></div>
+    <div class="yd"><div class="ysq" id="y4"></div><div class="ylb">Y4</div></div>
+  </div>
+
+  <!-- SELECT SCREEN -->
+  <div id="selScreen">
+    <div class="sel-overlay"></div>
+    <div class="sel-plank">
+      <img src="assets/ui-panel-plank.png">
+      <div class="sel-plank-inner">
+        <div style="font-family:'Press Start 2P',monospace;font-size:22px;color:#5d2e1c">GRAD GAME</div>
+        <div style="font-family:'Press Start 2P',monospace;font-size:10px;color:#451b0b;margin-top:6px">FAST NUCES — BATCH OF 2026</div>
+      </div>
+    </div>
+    <div class="sel-label">CHOOSE YOUR CHARACTER</div>
+    <div class="sel-chars" id="selChars"></div>
+    <div class="sel-start" id="selStart">
+      <img src="assets/btn-press-to-graduate.png">
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameRoot" style="display:none;position:absolute;inset:0;">
+    <div id="campusGrp"></div>
+    <div id="gradGrp"></div>
+    <div id="mainBtn" class="pulsing">
+      <img id="btnImg" src="assets/btn-press-to-graduate.png">
+    </div>
+  </div>
+
+  <!-- PLANK -->
+  <div id="plank">
+    <div class="pc">
+      <img class="pbg" src="assets/ui-panel-plank.png">
+      <div class="pi">
+        <div class="ph1" id="ph1El"></div>
+        <div class="ph2" id="ph2El"></div>
+        <div class="pq" id="pq"></div>
+        <img src="assets/btn-restart.png" id="restartBtn">
+      </div>
+    </div>
+  </div>
+
+ </div>
+</div>
+<script>
+// ── MOBILE DETECT ─────────────────────────────────────────────────
+const IS_MOBILE = window.innerWidth < 768;
+const CW = IS_MOBILE ? 540 : 1440;
+const CH = IS_MOBILE ? 960 : 1024;
+if (IS_MOBILE) document.documentElement.classList.add('mob');
+
+function onTap(el, fn) {
+  el.addEventListener('click', fn);
+  el.addEventListener('touchend', e => { e.preventDefault(); fn(e); }, { passive:false });
+}
+
+// ── AUDIO ─────────────────────────────────────────────────────────
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// Hover sound — soft tick
+function playHover() {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.05);
+  } catch(e) {}
+}
+
+// Click sound — retro blip
+function playClick() {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.12);
+  } catch(e) {}
+}
+
+
+// ── DATA — order: Rushba(char3), Hareem(char2), Tooba(char1), Rameen(char4), Hunain(char6), Zeeshan(char5) ──
+const CHARS = [
+  {
+    name:'Rushba',
+    casual:'assets/characters/char3-casual-front.png',
+    back:  'assets/characters/char3-casual-back.png',
+    grad:  'assets/characters/char3-grad.png',
+    cel:   'assets/characters/char3-celebrate.png',
+    quote: 'Every semester said\n"this will be my villain era"…\n\nAnd somehow it turned into\na character arc instead.',
+  },
+  {
+    name:'Hareem',
+    casual:'assets/characters/char2-casual-front.png',
+    back:  'assets/characters/char2-casual-back.png',
+    grad:  'assets/characters/char2-grad.png',
+    cel:   'assets/characters/char2-celebrate.png',
+    quote: 'Everybody wants to know\nwhat I would do if I didn\'t win…\n\nI guess we\'ll never know.',
+  },
+  {
+    name:'Tooba',
+    casual:'assets/characters/char1-casual-front.png',
+    back:  'assets/characters/char1-casual-back.png',
+    grad:  'assets/characters/char1-grad.png',
+    cel:   'assets/characters/char1-celebrate.png',
+    quote: 'According to all known laws\nof aerodynamics, the bumblebee\ncannot fly because its body weight\nis not in the right proportion\nto its wingspan.\n\nBut ignoring these laws,\nthe bee flies anyway.',
+  },
+  {
+    name:'Rameen',
+    casual:'assets/characters/char4-casual-front.png',
+    back:  'assets/characters/char4-casual-back.png',
+    grad:  'assets/characters/char4-grad.png',
+    cel:   'assets/characters/char4-celebrate.png',
+    quote: 'Quietly grinding.\nLoudly graduating. :)',
+  },
+  {
+    name:'Zeeshan',
+    casual:'assets/characters/char6-casual-front.png',
+    back:  'assets/characters/char6-casual-back.png',
+    grad:  'assets/characters/char1-grad.png',
+    cel:   'assets/characters/char6-celebrate.png',
+    quote: 'Just keep swimming… :D',
+  },
+  {
+    name:'Hunain',
+    casual:'assets/characters/char5-casual-front.png',
+    back:  'assets/characters/char5-casual-back.png',
+    grad:  'assets/characters/char5-grad.png',
+    cel:   'assets/characters/char5-celebrate.png',
+    quote: 'Survived things I never\nposted about —\n\nthat\'s my real highlight reel.',
+  },
+];
+
+const GRADES = ['D+','C+','B-','B+','A-','A','A+','3.5','2.9','C','100%','GPA?','F++','4.0?'];
+
+// ── STATE ─────────────────────────────────────────────────────────
+let phase = 'select';
+let selIdx = -1;
+let pressCount = 0;
+let busy = false;
+let twT = null;
+
+// ── DOM ───────────────────────────────────────────────────────────
+const bgC       = document.getElementById('bgC');
+const bgL       = document.getElementById('bgL');
+const selScreen = document.getElementById('selScreen');
+const selChars  = document.getElementById('selChars');
+const selStart  = document.getElementById('selStart');
+const gameRoot  = document.getElementById('gameRoot');
+const campusGrp = document.getElementById('campusGrp');
+const gradGrp   = document.getElementById('gradGrp');
+const yearBar   = document.getElementById('yearBar');
+const mainBtn   = document.getElementById('mainBtn');
+const btnImg    = document.getElementById('btnImg');
+const plankEl   = document.getElementById('plank');
+const pq        = document.getElementById('pq');
+const restartBtn= document.getElementById('restartBtn');
+const ph1El      = document.getElementById('ph1El');
+const ph2El      = document.getElementById('ph2El');
+const fL        = document.getElementById('fL');
+const cL        = document.getElementById('cL');
+const yDots     = [1,2,3,4].map(n => document.getElementById('y'+n));
+
+// ── BUILD SELECT ──────────────────────────────────────────────────
+function buildSelect() {
+  selChars.innerHTML = '';
+  CHARS.forEach((ch, i) => {
+    const card = document.createElement('div'); card.className = 'sel-card'; card.dataset.i = i;
+    const img  = document.createElement('img'); img.src = ch.casual;
+    const nm   = document.createElement('div'); nm.className = 'sel-cname'; nm.textContent = ch.name;
+    card.appendChild(img); card.appendChild(nm);
+    card.addEventListener('click', () => onPickChar(i));
+    card.addEventListener('touchend', e => { e.preventDefault(); onPickChar(i); }, { passive:false });
+    card.addEventListener('mouseenter', () => playHover());
+    selChars.appendChild(card);
+  });
+}
+
+function onPickChar(idx) {
+  playClick();
+  selIdx = idx;
+  selChars.querySelectorAll('.sel-card').forEach((c, i) => {
+    c.classList.remove('chosen', 'unchosen');
+    c.classList.add(i === idx ? 'chosen' : 'unchosen');
+  });
+  selStart.classList.add('show');
+}
+
+selStart.addEventListener('click', startGame);
+selStart.addEventListener('touchend', e => { e.preventDefault(); startGame(); }, { passive:false });
+function startGame() {
+  if (selIdx < 0) return;
+  playClick();
+  selScreen.style.opacity = '0';
+  setTimeout(() => {
+    selScreen.style.display = 'none';
+    gameRoot.style.display  = 'block';
+    yearBar.classList.add('show');
+    phase = 'game'; pressCount = 0;
+    buildCampusGrp();
+    updateYears(0);
+    mainBtn.classList.remove('off');
+    mainBtn.classList.add('pulsing');
+    btnImg.src = 'assets/btn-press-to-graduate.png';
+  }, 600);
+}
+
+// ── CAMPUS GROUP ──────────────────────────────────────────────────
+function buildCampusGrp() {
+  campusGrp.innerHTML = '';
+  campusGrp.style.transition = 'none';
+  campusGrp.classList.remove('walk-off');
+  campusGrp.style.opacity = '1';
+  CHARS.forEach((ch, i) => {
+    const f   = document.createElement('div'); f.className = 'gfig' + (i === selIdx ? ' chosen' : '');
+    const img = document.createElement('img'); img.src = ch.casual;
+    f.appendChild(img); campusGrp.appendChild(f);
+    f.style.marginRight = '-14px';
+  });
+  requestAnimationFrame(() => { campusGrp.style.transition = ''; });
+}
+
+function updateYears(n) {
+  yDots.forEach((d, i) => {
+    d.classList.toggle('on', i < n);
+    if (i === n - 1) {
+      d.classList.add('pop');
+      setTimeout(() => d.classList.remove('pop'), 200);
+    }
+  });
+}
+
+// ── PRESS ─────────────────────────────────────────────────────────
+mainBtn.addEventListener('click', handlePress);
+mainBtn.addEventListener('touchend', e => { e.preventDefault(); handlePress(); }, { passive:false });
+function handlePress() {
+  if (busy || phase !== 'game') return;
+  playClick();
+  busy = true;
+  pressCount++;
+  updateYears(pressCount);
+  spawnGrades(pressCount >= 3 ? 10 : 6);
+  bounceCampus();
+  if (pressCount === 1) { btnImg.src = 'assets/btn-press-again.png'; mainBtn.classList.remove('pulsing'); }
+  if (pressCount >= 4) { setTimeout(doWalk, 350); }
+  else { setTimeout(() => { busy = false; }, 180); }
+}
+
+function bounceCampus() {
+  campusGrp.querySelectorAll('img').forEach((img, i) => {
+    setTimeout(() => {
+      img.style.transition = 'transform 0.2s';
+      img.style.transform  = 'translateY(-16px)';
+      setTimeout(() => { img.style.transform = 'translateY(0)'; setTimeout(() => { img.style.transition = ''; }, 200); }, 200);
+    }, i * 40);
+  });
+}
+
+// ── WALK ──────────────────────────────────────────────────────────
+function doWalk() {
+  phase = 'walk';
+  mainBtn.classList.add('off');
+  setTimeout(() => {
+    campusGrp.querySelectorAll('img').forEach((img, i) => {
+      setTimeout(() => { img.src = CHARS[i].back; }, 150 + i * 35);
+    });
+  }, 200);
+  setTimeout(() => {
+    campusGrp.style.transition = 'transform 2s ease-in-out, opacity 0.5s ease-in-out 1.5s';
+    campusGrp.classList.add('walk-off');
+  }, 500);
+  setTimeout(() => { bgC.classList.remove('on'); bgL.classList.add('on'); }, 2000);
+  setTimeout(doCelebration, 2800);
+}
+
+// ── CELEBRATION ───────────────────────────────────────────────────
+function doCelebration() {
+  phase = 'celeb';
+  gradGrp.innerHTML = '';
+  CHARS.forEach(ch => {
+    const f   = document.createElement('div'); f.className = 'gfig';
+    const img = document.createElement('img'); img.src = ch.cel;
+    f.appendChild(img); gradGrp.appendChild(f);
+    f.style.marginRight = '-22px';
+  });
+  gradGrp.classList.add('show');
+
+  // staggered cap throws
+  const baseX = IS_MOBILE ? 80 : 350;
+  const step   = IS_MOBILE ? 62 : 88;
+  const capY   = IS_MOBILE ? 260 : 290;
+  const capOff = IS_MOBILE ? 35 : 55;
+  CHARS.forEach((_, i) => {
+    const x  = baseX + i * step;
+    const cx = i % 2 === 0 ? -capOff : capOff;
+    setTimeout(() => throwCap(x, capY, cx), i * 200);
+  });
+  setTimeout(showPlank, CHARS.length * 200 + 600);
+}
+
+function throwCap(x, y, cx) {
+  const w = document.createElement('div');
+  w.style.cssText = `position:absolute;left:${x}px;top:${y}px;pointer-events:none;z-index:56;`;
+  w.style.setProperty('--cx', cx + 'px');
+  const cvs = document.createElement('canvas'); cvs.width=72; cvs.height=58;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle='#111'; ctx.fillRect(4,22,64,10); ctx.fillRect(18,8,36,16);
+  ctx.fillStyle='#1a3a6b'; ctx.fillRect(36,8,4,28);
+  ctx.fillStyle='#ffd700'; ctx.fillRect(34,34,8,4);
+  const img = document.createElement('img');
+  img.src = cvs.toDataURL();
+  img.style.cssText = 'width:72px;height:auto;image-rendering:pixelated;animation:capArc 0.9s ease-in-out forwards;';
+  w.appendChild(img); cL.appendChild(w);
+  setTimeout(() => { if(w.parentNode) cL.removeChild(w); }, 1000);
+}
+
+// ── PLANK ─────────────────────────────────────────────────────────
+const INTRO1 = 'BATCH OF 2026!';
+const INTRO2 = 'SIGNING OUT :D';
+
+function renderPh1(len, showCursor) {
+  const t = INTRO1.slice(0, len);
+  let html = '';
+  for (let i = 0; i < t.length; i++) {
+    if (i === 9)  html += '<span class="red">';
+    html += t[i];
+    if (i === 12) html += '</span>';
+  }
+  if (showCursor) html += '<span class="blink"></span>';
+  ph1El.innerHTML = html;
+}
+
+function showPlank() {
+  phase = 'plank';
+  plankEl.classList.add('show');
+  ph1El.innerHTML = ''; ph2El.innerHTML = '';
+  pq.innerHTML = ''; restartBtn.classList.remove('show');
+  setTimeout(typeIntro1, 800);
+}
+
+function typeIntro1() {
+  let i = 0;
+  function next() {
+    i++;
+    renderPh1(i, i < INTRO1.length);
+    if (i < INTRO1.length) { twT = setTimeout(next, 28); }
+    else { twT = setTimeout(typeIntro2, 250); }
+  }
+  next();
+}
+
+function typeIntro2() {
+  let i = 0;
+  const cur = document.createElement('span'); cur.className = 'blink';
+  ph2El.innerHTML = ''; ph2El.appendChild(cur);
+  function next() {
+    if (i < INTRO2.length) {
+      ph2El.insertBefore(document.createTextNode(INTRO2[i]), cur);
+      twT = setTimeout(next, 28); i++;
+    } else {
+      ph2El.removeChild(cur);
+      twT = setTimeout(backspaceIntro2, 1600);
+    }
+  }
+  next();
+}
+
+function backspaceIntro2() {
+  let len = INTRO2.length;
+  function next() {
+    len--;
+    ph2El.textContent = INTRO2.slice(0, len);
+    if (len > 0) { twT = setTimeout(next, 18); }
+    else { ph2El.innerHTML = ''; backspaceIntro1(); }
+  }
+  next();
+}
+
+function backspaceIntro1() {
+  let len = INTRO1.length;
+  function next() {
+    len--;
+    if (len > 0) renderPh1(len, false);
+    else ph1El.innerHTML = '';
+    if (len > 0) { twT = setTimeout(next, 18); }
+    else { twT = setTimeout(typeNameAndQuote, 400); }
+  }
+  next();
+}
+
+function typeNameAndQuote() {
+  const ch = CHARS[selIdx];
+  ph1El.innerHTML = '<span class="red">' + ch.name.toUpperCase() + ':</span>';
+  pq.innerHTML = '';
+  const cur = document.createElement('span'); cur.className = 'blink';
+  pq.appendChild(cur);
+  const text = ch.quote;
+  let i = 0;
+  function next() {
+    if (i < text.length) {
+      pq.insertBefore(document.createTextNode(text[i]), cur);
+      twT = setTimeout(next, text[i] === '\n' ? 120 : 22); i++;
+    } else {
+      pq.removeChild(cur);
+      setTimeout(() => { restartBtn.classList.add('show'); busy = false; }, 400);
+    }
+  }
+  next();
+}
+
+// ── GRADES ────────────────────────────────────────────────────────
+function spawnGrades(n) {
+  for (let i = 0; i < n; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div'); el.className = 'gf';
+      el.textContent = GRADES[Math.floor(Math.random() * GRADES.length)];
+      el.style.left  = (IS_MOBILE ? 20 : 40) + Math.random() * (IS_MOBILE ? 460 : 680) + 'px';
+      el.style.top   = (IS_MOBILE ? 380 : 460) + Math.random() * (IS_MOBILE ? 200 : 230) + 'px';
+      el.style.fontSize = (IS_MOBILE ? 10 : 14) + Math.random() * (IS_MOBILE ? 12 : 18) + 'px';
+      el.style.animationDuration = (1.1 + Math.random() * 0.7) + 's';
+      fL.appendChild(el);
+      setTimeout(() => { if(el.parentNode) fL.removeChild(el); }, 1900);
+    }, i * 85);
+  }
+}
+
+// ── RESTART ───────────────────────────────────────────────────────
+restartBtn.addEventListener('click', doRestart);
+restartBtn.addEventListener('touchend', e => { e.preventDefault(); doRestart(); }, { passive:false });
+function doRestart() {
+  playClick();
+  if(twT) clearTimeout(twT);
+  phase='select'; selIdx=-1; pressCount=0; busy=false;
+  bgC.classList.add('on'); bgL.classList.remove('on');
+  plankEl.classList.remove('show'); ph1El.innerHTML=''; ph2El.innerHTML=''; pq.innerHTML=''; restartBtn.classList.remove('show');
+  gradGrp.classList.remove('show'); gradGrp.innerHTML=''; campusGrp.innerHTML='';
+  fL.innerHTML=''; cL.innerHTML='';
+  yearBar.classList.remove('show'); updateYears(0);
+  gameRoot.style.display='none';
+  buildSelect();
+  selStart.classList.remove('show');
+  selScreen.style.opacity='0'; selScreen.style.display='flex';
+  requestAnimationFrame(() => { selScreen.style.transition='opacity 0.5s'; selScreen.style.opacity='1'; });
+}
+
+// ── SCALE ─────────────────────────────────────────────────────────
+function scaleCanvas() {
+  const s=document.getElementById('stage'), c=document.getElementById('canvas');
+  const sc=Math.min(s.offsetWidth/CW, s.offsetHeight/CH);
+  c.style.width  = CW + 'px';
+  c.style.height = CH + 'px';
+  c.style.transform=`scale(${sc})`;
+  c.style.marginLeft='';
+  c.style.marginTop='';
+}
+scaleCanvas(); window.addEventListener('resize',scaleCanvas);
+
+buildSelect();
+</script>
+</body>
+</html>
